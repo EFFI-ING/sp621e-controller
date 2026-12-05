@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="104" y1="0" x2="408" y2="0">
+      <stop offset="0" stop-color="#ff3d6e"/>
+      <stop offset="0.25" stop-color="#ffb020"/>
+      <stop offset="0.5" stop-color="#3ef08a"/>
+      <stop offset="0.75" stop-color="#22d3ff"/>
+      <stop offset="1" stop-color="#a66bff"/>
+    </linearGradient>
+    <filter id="b" x="-30%" y="-300%" width="160%" height="700%"><feGaussianBlur stdDeviation="16"/></filter>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#15171c"/>
+  <g transform="translate(256 256) scale(1.28) translate(-256 -256)">
+  <rect x="96" y="234" width="320" height="44" rx="22" fill="#0b0c10"/>
+  <rect x="108" y="244" width="296" height="24" rx="12" fill="url(#g)" filter="url(#b)" opacity="0.95"/>
+  <g fill="url(#g)">
+    <rect x="110" y="246" width="20" height="20" rx="5"/>
+    <rect x="144" y="246" width="20" height="20" rx="5"/>
+    <rect x="178" y="246" width="20" height="20" rx="5"/>
+    <rect x="212" y="246" width="20" height="20" rx="5"/>
+    <rect x="246" y="246" width="20" height="20" rx="5"/>
+    <rect x="280" y="246" width="20" height="20" rx="5"/>
+    <rect x="314" y="246" width="20" height="20" rx="5"/>
+    <rect x="348" y="246" width="20" height="20" rx="5"/>
+    <rect x="382" y="246" width="20" height="20" rx="5"/>
+  </g>
+  </g>
+</svg>
