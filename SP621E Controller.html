@@ -1,0 +1,2729 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0b0d14">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="שליטה חכמה בבקר לדים SP621E דרך Web Bluetooth עבור 139 לדים">
+  <title>SP621E Controller • 139 LEDs</title>
+
+  <!-- Inline SVG Favicon: Glowing LED Shield -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%2300e5ff'/%3E%3Cstop offset='100%25' stop-color='%23a855f7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b0d14'/%3E%3Cpath d='M32 8 L52 16 V31 C52 44 43 53 32 58 C21 53 12 44 12 31 V16 Z' fill='none' stroke='url(%23g)' stroke-width='3.5' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='28' r='5' fill='%2300e5ff'/%3E%3Ccircle cx='22' cy='38' r='2.5' fill='%23a855f7'/%3E%3Ccircle cx='42' cy='38' r='2.5' fill='%23a855f7'/%3E%3Ccircle cx='32' cy='46' r='2.5' fill='%2300e5ff'/%3E%3C/svg%3E">
+
+  <style>
+    /* ==========================================================================
+       DESIGN TOKENS & RESET
+       ========================================================================== */
+    :root {
+      --bg-main: #0b0d14;
+      --bg-card: rgba(20, 25, 38, 0.85);
+      --bg-card-solid: #141926;
+      --bg-elevated: #1b2234;
+      --border: #222a3d;
+      --border-light: #2e3852;
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent-cyan: #00e5ff;
+      --accent-cyan-dim: rgba(0, 229, 255, 0.14);
+      --accent-violet: #a855f7;
+      --accent-violet-dim: rgba(168, 85, 247, 0.16);
+      --accent-amber: #f59e0b;
+      --accent-amber-dim: rgba(245, 158, 11, 0.15);
+      --accent-green: #10b981;
+      --accent-red: #ef4444;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.35);
+      --font-main: 'Heebo', 'Rubik', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      background-color: var(--bg-main);
+      color: var(--text-primary);
+      font-family: var(--font-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+      line-height: 1.45;
+      background-image:
+        radial-gradient(circle at 15% 5%, rgba(0, 229, 255, 0.08), transparent 35%),
+        radial-gradient(circle at 85% 15%, rgba(168, 85, 247, 0.09), transparent 40%);
+      background-attachment: fixed;
+    }
+
+    /* Main Mobile-First Container */
+    .app-container {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 14px 14px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Glassmorphic Card */
+    .card {
+      background: var(--bg-card);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ==========================================================================
+       HEADER & CONNECTION BAR
+       ========================================================================== */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 2px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, rgba(0,229,255,0.18), rgba(168,85,247,0.22));
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-cyan);
+      flex-shrink: 0;
+    }
+
+    .brand-text h1 {
+      font-size: 1.1rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge-leds {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-cyan-dim);
+      color: var(--accent-cyan);
+      border: 1px solid rgba(0, 229, 255, 0.3);
+      letter-spacing: 0.02em;
+    }
+
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--bg-card-solid);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .icon-btn:hover, .icon-btn:active {
+      color: var(--text-primary);
+      border-color: var(--accent-cyan);
+      background: var(--bg-elevated);
+    }
+
+    /* Connection & Power Row */
+    .conn-card {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .conn-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      min-width: 0;
+    }
+
+    .status-text {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      flex-shrink: 0;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+
+    .status-dot.connected {
+      background: var(--accent-green);
+      box-shadow: 0 0 10px var(--accent-green);
+    }
+
+    .status-dot.connecting {
+      background: var(--accent-amber);
+      box-shadow: 0 0 10px var(--accent-amber);
+      animation: pulse 1.2s infinite;
+    }
+
+    .status-dot.disconnected {
+      background: var(--accent-red);
+      box-shadow: 0 0 8px rgba(239, 68, 68, 0.5);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .conn-actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+    }
+
+    .btn-primary {
+      height: 48px;
+      border-radius: var(--radius-md);
+      border: none;
+      background: linear-gradient(135deg, #00c4db, #7c3aed);
+      color: #fff;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: transform 0.15s, opacity 0.2s, box-shadow 0.2s;
+      box-shadow: 0 4px 16px rgba(0, 229, 255, 0.2);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-primary.connected {
+      background: var(--bg-elevated);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+      box-shadow: none;
+    }
+
+    .btn-power {
+      height: 48px;
+      padding: 0 18px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-light);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .btn-power.on {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: var(--accent-green);
+      color: #34d399;
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.2);
+    }
+
+    .btn-power:active {
+      transform: scale(0.97);
+    }
+
+    .scan-all-link {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 0.76rem;
+      text-decoration: underline;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+
+    .scan-all-link:hover {
+      color: var(--accent-cyan);
+    }
+
+    /* ==========================================================================
+       CORE SLIDERS & QUICK BRIGHTNESS
+       ========================================================================== */
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .control-group:last-child {
+      margin-bottom: 0;
+    }
+
+    .control-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .control-val {
+      font-variant-numeric: tabular-nums;
+      color: var(--accent-cyan);
+      font-weight: 700;
+      font-size: 0.9rem;
+    }
+
+    .label-with-chip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .chip-btn {
+      background: var(--accent-violet-dim);
+      border: 1px solid rgba(168, 85, 247, 0.4);
+      color: #d8b4fe;
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .chip-btn:active {
+      transform: scale(0.94);
+      background: var(--accent-violet);
+      color: #fff;
+    }
+
+    /* Custom Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 10px;
+      border-radius: 999px;
+      background: #1e2638;
+      outline: none;
+      border: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      border: 3px solid #0b0d14;
+      box-shadow: 0 0 12px rgba(0, 229, 255, 0.55);
+      cursor: pointer;
+      transition: transform 0.12s;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:active {
+      transform: scale(1.15);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent-cyan);
+      border: 3px solid #0b0d14;
+      box-shadow: 0 0 12px rgba(0, 229, 255, 0.55);
+      cursor: pointer;
+    }
+
+    /* 4 Quick Brightness Buttons */
+    .quick-bright-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .qb-btn {
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.18s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .qb-btn.active {
+      background: var(--accent-cyan-dim);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+
+    .qb-btn.high-power {
+      border-color: rgba(245, 158, 11, 0.4);
+      color: #fbbf24;
+    }
+
+    .qb-btn.high-power.active {
+      background: var(--accent-amber-dim);
+      border-color: var(--accent-amber);
+      color: #fcd34d;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.25);
+    }
+
+    .sliders-two-col {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* ==========================================================================
+       SEGMENTED NAVIGATION TABS
+       ========================================================================== */
+    .tabs-nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      background: var(--bg-card-solid);
+      padding: 5px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      height: 40px;
+      border-radius: 10px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, rgba(0, 229, 255, 0.18), rgba(168, 85, 247, 0.22));
+      color: #fff;
+      border: 1px solid rgba(0, 229, 255, 0.35);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    .tab-panel {
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+      animation: fadeIn 0.2s ease;
+    }
+
+    .tab-panel.active {
+      display: flex;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ==========================================================================
+       TAB 1: EFFECTS
+       ========================================================================== */
+    .stepper-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-size: 1.25rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+
+    .step-btn:active {
+      transform: scale(0.93);
+      border-color: var(--accent-cyan);
+    }
+
+    .step-btn.shuffle-btn {
+      color: var(--accent-violet);
+      border-color: rgba(168, 85, 247, 0.4);
+      background: var(--accent-violet-dim);
+    }
+
+    .current-effect-display {
+      flex: 1;
+      min-width: 0;
+      background: #0f1320;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 6px 12px;
+      text-align: center;
+    }
+
+    .ce-num {
+      font-size: 0.72rem;
+      color: var(--accent-cyan);
+      font-weight: 700;
+    }
+
+    .ce-name {
+      font-size: 0.9rem;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Category Pills */
+    .cat-scroll {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      scrollbar-width: none;
+    }
+
+    .cat-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    .cat-pill {
+      padding: 7px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.18s;
+    }
+
+    .cat-pill.active {
+      background: var(--accent-cyan-dim);
+      border-color: var(--accent-cyan);
+      color: var(--accent-cyan);
+    }
+
+    /* Effects List */
+    .effects-list {
+      max-height: 280px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-left: 2px;
+    }
+
+    .effects-list::-webkit-scrollbar {
+      width: 5px;
+    }
+
+    .effects-list::-webkit-scrollbar-thumb {
+      background: var(--border-light);
+      border-radius: 99px;
+    }
+
+    .effect-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(15, 19, 32, 0.75);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .effect-item.active {
+      background: var(--accent-cyan-dim);
+      border-color: var(--accent-cyan);
+    }
+
+    .effect-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .effect-id {
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: var(--text-muted);
+      background: var(--bg-elevated);
+      padding: 3px 7px;
+      border-radius: 6px;
+      min-width: 34px;
+      text-align: center;
+    }
+
+    .effect-item.active .effect-id {
+      background: var(--accent-cyan);
+      color: #0b0d14;
+    }
+
+    .effect-title {
+      font-size: 0.88rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .fav-btn {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.2rem;
+      padding: 4px 6px;
+      cursor: pointer;
+      transition: transform 0.15s, color 0.15s;
+    }
+
+    .fav-btn.is-fav {
+      color: var(--accent-amber);
+    }
+
+    .fav-btn:active {
+      transform: scale(1.25);
+    }
+
+    /* Auto-Cycle Card */
+    .autocycle-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ac-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .seg-group {
+      display: flex;
+      gap: 4px;
+      background: #0f1320;
+      padding: 3px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .seg-opt {
+      padding: 5px 10px;
+      border-radius: 7px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .seg-opt.active {
+      background: var(--accent-violet);
+      color: #fff;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #0f1320;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-cyan), var(--accent-violet));
+      transition: width 0.2s linear;
+    }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 48px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider-round {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #263047;
+      transition: 0.25s;
+      border-radius: 999px;
+      border: 1px solid var(--border-light);
+    }
+
+    .slider-round:before {
+      position: absolute;
+      content: "";
+      height: 18px;
+      width: 18px;
+      right: 3px;
+      bottom: 3px;
+      background-color: #cbd5e1;
+      transition: 0.25s;
+      border-radius: 50%;
+    }
+
+    .switch input:checked + .slider-round {
+      background-color: var(--accent-cyan-dim);
+      border-color: var(--accent-cyan);
+    }
+
+    .switch input:checked + .slider-round:before {
+      transform: translateX(-22px);
+      background-color: var(--accent-cyan);
+    }
+
+    /* ==========================================================================
+       TAB 2: SOLID COLOR
+       ========================================================================== */
+    .color-wheel-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .wheel-container {
+      position: relative;
+      width: 220px;
+      height: 220px;
+      touch-action: none;
+    }
+
+    #colorWheelCanvas {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      cursor: crosshair;
+      box-shadow: 0 0 28px rgba(0, 0, 0, 0.5);
+    }
+
+    .wheel-cursor {
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 3px solid #fff;
+      box-shadow: 0 0 8px rgba(0, 0, 0, 0.8);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      top: 50%;
+      left: 50%;
+    }
+
+    .color-readout-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      background: #0f1320;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+    }
+
+    .color-preview-swatch {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      background: #00e5ff;
+    }
+
+    .color-hex-code {
+      font-family: monospace;
+      font-size: 1rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      direction: ltr;
+    }
+
+    .swatches-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      width: 100%;
+    }
+
+    .swatch-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      background: #0f1320;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 8px 4px;
+      cursor: pointer;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 600;
+      transition: transform 0.15s, border-color 0.15s;
+    }
+
+    .swatch-btn:active {
+      transform: scale(0.93);
+      border-color: var(--accent-cyan);
+    }
+
+    .swatch-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.2);
+    }
+
+    /* ==========================================================================
+       TAB 3: MUSIC SYNC
+       ========================================================================== */
+    .music-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      max-height: 310px;
+      overflow-y: auto;
+    }
+
+    .music-btn {
+      padding: 12px 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(15, 19, 32, 0.8);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      text-align: right;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.15s;
+    }
+
+    .music-btn.active {
+      background: var(--accent-violet-dim);
+      border-color: var(--accent-violet);
+      color: #e9d5ff;
+    }
+
+    .music-num {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--accent-violet);
+      background: rgba(168, 85, 247, 0.15);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    /* ==========================================================================
+       TAB 4: PRESETS
+       ========================================================================== */
+    .presets-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    .preset-card {
+      background: rgba(15, 19, 32, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.2s;
+    }
+
+    .preset-card:hover {
+      border-color: var(--border-light);
+    }
+
+    .preset-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .preset-name-input {
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 0.96rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      width: 65%;
+    }
+
+    .preset-name-input:focus {
+      outline: none;
+      background: var(--bg-elevated);
+      border-color: var(--accent-cyan);
+    }
+
+    .preset-meta {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .preset-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .btn-apply-preset {
+      flex: 1;
+      height: 36px;
+      border-radius: 9px;
+      border: 1px solid rgba(0, 229, 255, 0.4);
+      background: var(--accent-cyan-dim);
+      color: var(--accent-cyan);
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-save-preset {
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* ==========================================================================
+       MODAL: SETTINGS & BLE DEBUG
+       ========================================================================== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 12, 0.78);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 1000;
+      padding: 12px;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: #121724;
+      border: 1px solid var(--border-light);
+      border-radius: 20px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.6);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+
+    .modal-header h2 {
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 0;
+    }
+
+    .setting-label {
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .setting-sub {
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    select.dark-select, input.dark-input {
+      background: #0b0e17;
+      border: 1px solid var(--border-light);
+      color: var(--text-primary);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 0.84rem;
+      outline: none;
+    }
+
+    select.dark-select:focus, input.dark-input:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    .debug-box {
+      background: #080a10;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .uuid-info {
+      font-family: monospace;
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      direction: ltr;
+      text-align: left;
+      word-break: break-all;
+    }
+
+    .hex-log {
+      height: 130px;
+      overflow-y: auto;
+      font-family: monospace;
+      font-size: 0.74rem;
+      direction: ltr;
+      text-align: left;
+      background: #05070b;
+      border: 1px solid #1a2133;
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .log-tx { color: #38bdf8; }
+    .log-rx { color: #4ade80; }
+    .log-sys { color: #fbbf24; }
+    .log-err { color: #f87171; }
+
+    .hex-input-row {
+      display: flex;
+      gap: 6px;
+      direction: ltr;
+    }
+
+    .hex-input-row input {
+      flex: 1;
+      font-family: monospace;
+    }
+
+    /* ==========================================================================
+       TOAST NOTIFICATION
+       ========================================================================== */
+    .toast-container {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 2000;
+      pointer-events: none;
+      width: calc(100% - 32px);
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .toast {
+      background: rgba(20, 26, 42, 0.96);
+      border: 1px solid var(--border-light);
+      color: var(--text-primary);
+      padding: 10px 16px;
+      border-radius: 12px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      animation: toastIn 0.22s ease;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+
+    <!-- HEADER -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L20 6V12C20 17 16.5 20.5 12 22C7.5 20.5 4 17 4 12V6L12 2Z"/>
+            <circle cx="12" cy="11" r="2.2" fill="currentColor"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>
+            <span>SP621E Controller</span>
+            <span class="badge-leds">139 LEDs</span>
+          </h1>
+        </div>
+      </div>
+
+      <button class="icon-btn" id="openSettingsBtn" aria-label="הגדרות ודיבאג BLE" title="הגדרות ודיבאג">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+      </button>
+    </header>
+
+    <!-- CONNECTION & POWER CARD -->
+    <section class="card conn-card">
+      <div class="conn-top">
+        <div class="status-pill">
+          <span class="status-dot disconnected" id="statusDot"></span>
+          <span class="status-text" id="statusText">מנותק</span>
+        </div>
+        <button class="scan-all-link" id="scanAllQuickBtn" title="סריקת כל מכשירי ה-Bluetooth בסביבה">לא מוצא? סרוק הכל</button>
+      </div>
+
+      <div class="conn-actions">
+        <button class="btn-primary" id="connectBtn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"></polyline>
+          </svg>
+          <span id="connectBtnLabel">התחבר לבקר</span>
+        </button>
+
+        <button class="btn-power on" id="powerBtn" aria-pressed="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18.36 6.64a9 9 0 1 1-12.73 0"></path>
+            <line x1="12" y1="2" x2="12" y2="12"></line>
+          </svg>
+          <span id="powerBtnLabel">דולק</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- CORE CONTROLS (ALWAYS VISIBLE) -->
+    <section class="card">
+      <!-- Brightness -->
+      <div class="control-group">
+        <div class="control-label">
+          <span>עוצמת תאורה (בהירות)</span>
+          <span class="control-val" id="brightnessVal">40%</span>
+        </div>
+        <input type="range" id="brightnessSlider" min="1" max="100" value="40">
+        <!-- Exactly 4 Quick Brightness Buttons: 20%, 40%, 60%, 100% -->
+        <div class="quick-bright-grid">
+          <button class="qb-btn" data-bright="20">20%</button>
+          <button class="qb-btn active" data-bright="40">40%</button>
+          <button class="qb-btn" data-bright="60">60%</button>
+          <button class="qb-btn high-power" data-bright="100" title="זרם גבוה - שים לב לאספקת המתח">⚡ 100%</button>
+        </div>
+      </div>
+
+      <!-- Speed & Effect Length -->
+      <div class="sliders-two-col">
+        <div class="control-group">
+          <div class="control-label">
+            <span>מהירות</span>
+            <span class="control-val" id="speedVal">5</span>
+          </div>
+          <input type="range" id="speedSlider" min="1" max="10" value="5">
+        </div>
+
+        <div class="control-group">
+          <div class="control-label">
+            <div class="label-with-chip">
+              <span>אורך אפקט</span>
+              <button class="chip-btn" id="reset139Btn" title="איפוס ל-139 לדים">139</button>
+            </div>
+            <span class="control-val" id="lengthVal">139</span>
+          </div>
+          <input type="range" id="lengthSlider" min="1" max="150" value="139">
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 SEGMENTED NAVIGATION TABS -->
+    <nav class="tabs-nav" role="tablist">
+      <button class="tab-btn active" data-tab="effects" role="tab" aria-selected="true">אפקטים</button>
+      <button class="tab-btn" data-tab="colors" role="tab" aria-selected="false">צבעים</button>
+      <button class="tab-btn" data-tab="music" role="tab" aria-selected="false">מוזיקה</button>
+      <button class="tab-btn" data-tab="presets" role="tab" aria-selected="false">פריסטים</button>
+    </nav>
+
+    <!-- TAB 1: EFFECTS -->
+    <section class="tab-panel active" id="tab-effects">
+      <div class="card">
+        <!-- Stepper -->
+        <div class="stepper-box" style="margin-bottom: 12px;">
+          <button class="step-btn" id="prevEffectBtn" aria-label="אפקט קודם">−</button>
+          <div class="current-effect-display">
+            <div class="ce-num" id="currentEffectNum">אפקט #1</div>
+            <div class="ce-name" id="currentEffectName">קשת זורמת</div>
+          </div>
+          <button class="step-btn" id="nextEffectBtn" aria-label="אפקט הבא">+</button>
+          <button class="step-btn shuffle-btn" id="shuffleEffectBtn" aria-label="אפקט אקראי" title="אפקט אקראי">🎲</button>
+        </div>
+
+        <!-- Category Filter Pills -->
+        <div class="cat-scroll" id="categoryPills" style="margin-bottom: 10px;">
+          <button class="cat-pill active" data-cat="all">הכל</button>
+          <button class="cat-pill" data-cat="fav">מועדפים ★</button>
+          <button class="cat-pill" data-cat="rainbow">קשת וצבע</button>
+          <button class="cat-pill" data-cat="flow">זרימה וריצה</button>
+          <button class="cat-pill" data-cat="pulse">דופק ופייד</button>
+          <button class="cat-pill" data-cat="energy">אנרגיה וניצוצות</button>
+        </div>
+
+        <!-- Effects List -->
+        <div class="effects-list" id="effectsList"></div>
+      </div>
+
+      <!-- Auto-Cycle Card -->
+      <div class="card">
+        <div class="card-header" style="margin-bottom: 10px;">
+          <div class="card-title">🔄 החלפה אוטומטית (Auto-Cycle)</div>
+          <label class="switch">
+            <input type="checkbox" id="autoCycleToggle">
+            <span class="slider-round"></span>
+          </label>
+        </div>
+
+        <div class="autocycle-controls">
+          <div class="ac-row">
+            <span style="font-size: 0.8rem; color: var(--text-secondary);">כל כמה זמן:</span>
+            <div class="seg-group" id="acIntervalGroup">
+              <button class="seg-opt" data-sec="10">10ש'</button>
+              <button class="seg-opt active" data-sec="20">20ש'</button>
+              <button class="seg-opt" data-sec="30">30ש'</button>
+              <button class="seg-opt" data-sec="60">60ש'</button>
+            </div>
+          </div>
+
+          <div class="ac-row">
+            <span style="font-size: 0.8rem; color: var(--text-secondary);">מקור אפקטים:</span>
+            <div class="seg-group" id="acSourceGroup">
+              <button class="seg-opt active" data-src="fav">מועדפים בלבד</button>
+              <button class="seg-opt" data-src="all">הכל</button>
+            </div>
+          </div>
+
+          <div class="progress-track">
+            <div class="progress-fill" id="acProgressFill"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: SOLID COLOR -->
+    <section class="tab-panel" id="tab-colors">
+      <div class="card color-wheel-wrap">
+        <div class="wheel-container" id="wheelContainer">
+          <canvas id="colorWheelCanvas" width="220" height="220"></canvas>
+          <div class="wheel-cursor" id="wheelCursor"></div>
+        </div>
+
+        <div class="color-readout-row">
+          <div style="display:flex; align-items:center; gap:10px;">
+            <div class="color-preview-swatch" id="colorPreviewSwatch"></div>
+            <div>
+              <div style="font-size:0.75rem; color:var(--text-muted);">צבע קבוע נבחר</div>
+              <div class="color-hex-code" id="colorHexReadout">#00E5FF</div>
+            </div>
+          </div>
+          <input type="color" id="nativeColorPicker" value="#00e5ff" style="width:40px; height:36px; border:none; background:none; cursor:pointer;" title="בורר צבע מדויק">
+        </div>
+
+        <div class="swatches-grid" id="swatchesGrid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: MUSIC SYNC -->
+    <section class="tab-panel" id="tab-music">
+      <div class="card">
+        <div class="control-group" style="margin-bottom: 14px;">
+          <div class="control-label">
+            <span>רגישות מיקרופון (מובנה בבקר)</span>
+            <span class="control-val" id="sensitivityVal">70%</span>
+          </div>
+          <input type="range" id="sensitivitySlider" min="1" max="100" value="70">
+        </div>
+
+        <div class="music-grid" id="musicGrid"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: PRESETS -->
+    <section class="tab-panel" id="tab-presets">
+      <div class="presets-grid" id="presetsGrid"></div>
+    </section>
+
+  </div>
+
+  <!-- SETTINGS & BLE DEBUG MODAL -->
+  <div class="modal-overlay" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="settingsTitle">⚙️ הגדרות ודיבאג BLE</h2>
+        <button class="icon-btn" id="closeSettingsBtn" aria-label="סגור">✕</button>
+      </div>
+
+      <!-- Protocol & Hardware Settings -->
+      <div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">פרוטוקול בקר</div>
+            <div class="setting-sub">בחר אם הפקודות לא מגיבות</div>
+          </div>
+          <select class="dark-select" id="protocolSelect">
+            <option value="sp621e_a0">SP621E Standard (0xA0)</option>
+            <option value="banlanx_v2">BanlanX V2 (0x53)</option>
+            <option value="legacy_sp">Legacy SP (4-Byte)</option>
+          </select>
+        </div>
+
+        <div class="setting-row" id="color3ByteRow">
+          <div>
+            <div class="setting-label">פורמט צבע 3-Byte (A0 69 03)</div>
+            <div class="setting-sub">כבוי = 4-Byte (RGBW) ברירת מחדל</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="color3ByteToggle">
+            <span class="slider-round"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">סדר צבעים (Color Order)</div>
+            <div class="setting-sub">תקן אם אדום וירוק הפוכים</div>
+          </div>
+          <select class="dark-select" id="colorOrderSelect">
+            <option value="0">RGB</option>
+            <option value="1" selected>GRB (WS2812B)</option>
+            <option value="2">BRG</option>
+            <option value="3">RBG</option>
+            <option value="4">GBR</option>
+            <option value="5">BGR</option>
+          </select>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">חיבור מחדש אוטומטי</div>
+            <div class="setting-sub">עד 5 ניסיונות עם השהיה מדורגת</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="autoReconnectToggle" checked>
+            <span class="slider-round"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">מניעת כיבוי מסך (Wake Lock)</div>
+            <div class="setting-sub">פעיל בזמן Auto-Cycle למניעת ניתוק</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="wakeLockToggle" checked>
+            <span class="slider-round"></span>
+          </label>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">סרוק את כל מכשירי ה-BLE</div>
+            <div class="setting-sub">עוקף סינון שם (SP621E / BanlanX)</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="scanAllToggle">
+            <span class="slider-round"></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- BLE Inspector & Raw Hex Console -->
+      <div class="debug-box">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span style="font-size:0.84rem; font-weight:700; color:var(--accent-cyan);">BLE Inspector & Hex Console</span>
+          <button class="chip-btn" id="clearLogBtn" style="background:#1e2638; border-color:var(--border-light); color:var(--text-secondary);">נקה לוג</button>
+        </div>
+        <div class="uuid-info" id="uuidInfo">Service: — | Write: — | Notify: —</div>
+        <div class="hex-log" id="hexLog"></div>
+        <div class="hex-input-row">
+          <input type="text" class="dark-input" id="rawHexInput" placeholder="e.g. A0 62 01 01">
+          <button class="chip-btn" id="sendRawHexBtn" style="padding: 0 14px; border-radius: 10px;">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    /* ==========================================================================
+       SP621E WEB BLUETOOTH CONTROLLER - MAIN APPLICATION
+       ========================================================================== */
+    (() => {
+      'use strict';
+
+      // ---------- STORAGE KEYS ----------
+      const STORAGE_KEY = 'sp621e_controller_v1';
+
+      // ---------- DEFAULT DATA ----------
+      const DEFAULT_PRESETS = [
+        { id: 0, name: 'חיסכון סוללה', mode: 'effect', effectId: 12, musicId: 1, brightness: 20, speed: 3, length: 139, sensitivity: 70, color: '#00e5ff' },
+        { id: 1, name: 'אווירה', mode: 'effect', effectId: 1, musicId: 1, brightness: 40, speed: 5, length: 139, sensitivity: 70, color: '#a855f7' },
+        { id: 2, name: 'אנרגיה', mode: 'effect', effectId: 45, musicId: 1, brightness: 60, speed: 8, length: 139, sensitivity: 70, color: '#ff007f' },
+        { id: 3, name: 'סנכרון מוזיקה', mode: 'music', effectId: 1, musicId: 1, brightness: 50, speed: 5, length: 139, sensitivity: 70, color: '#00e5ff' }
+      ];
+
+      const QUICK_SWATCHES = [
+        { name: 'אדום', hex: '#ff0000' },
+        { name: 'כתום', hex: '#ff6a00' },
+        { name: 'זהב', hex: '#ffb700' },
+        { name: 'צהוב', hex: '#ffee00' },
+        { name: 'ירוק', hex: '#00e640' },
+        { name: 'טורקיז', hex: '#00e5ff' },
+        { name: 'כחול', hex: '#0044ff' },
+        { name: 'סגול', hex: '#9d00ff' },
+        { name: 'מג\'נטה', hex: '#ff00aa' },
+        { name: 'לבן נקי', hex: '#ffffff' }
+      ];
+
+      const MUSIC_MODES = [
+        { id: 1, name: 'ספקטרום קשת' },
+        { id: 2, name: 'פעימת בס' },
+        { id: 3, name: 'גל מרכזי' },
+        { id: 4, name: 'קצב צבעוני' },
+        { id: 5, name: 'אנרגיה מתפרצת' },
+        { id: 6, name: 'מטאור קצבי' },
+        { id: 7, name: 'אקולייזר כפול' },
+        { id: 8, name: 'ניצוצות סאונד' },
+        { id: 9, name: 'דופק ניאון' },
+        { id: 10, name: 'זרימת תדרים' },
+        { id: 11, name: 'פיצוץ צבעים' },
+        { id: 12, name: 'גלים מתנגשים' },
+        { id: 13, name: 'פלאש קצב' },
+        { id: 14, name: 'אורורה מוזיקלית' },
+        { id: 15, name: 'ריצת בס' },
+        { id: 16, name: 'מערבולת קול' },
+        { id: 17, name: 'פעימות לב' },
+        { id: 18, name: 'ספקטרום מלא' }
+      ];
+
+      // Curated Hebrew names for key SP621E built-in effects (1..142)
+      const CURATED_EFFECTS = {
+        1:  { name: 'קשת זורמת', cat: 'rainbow' },
+        2:  { name: 'קשת הפוכה', cat: 'rainbow' },
+        3:  { name: 'קשת נושמת', cat: 'rainbow' },
+        4:  { name: 'קשת מתפשטת מהמרכז', cat: 'rainbow' },
+        5:  { name: 'ספקטרום רך', cat: 'rainbow' },
+        6:  { name: 'אורורה צפונית', cat: 'rainbow' },
+        7:  { name: 'שקיעה טרופית', cat: 'rainbow' },
+        8:  { name: 'גל אוקיינוס', cat: 'flow' },
+        9:  { name: 'ריצת טורקיז-סגול', cat: 'flow' },
+        10: { name: 'שובל מטאור', cat: 'flow' },
+        11: { name: 'מטאור כפול', cat: 'flow' },
+        12: { name: 'נשימה רגועה', cat: 'pulse' },
+        13: { name: 'פייד קשת איטי', cat: 'pulse' },
+        14: { name: 'דופק לב כחול', cat: 'pulse' },
+        15: { name: 'דופק לב סגול', cat: 'pulse' },
+        16: { name: 'נשימת אש', cat: 'pulse' },
+        18: { name: 'גלים רכים', cat: 'flow' },
+        20: { name: 'ניצוצות קשת', cat: 'energy' },
+        22: { name: 'זיקוקים צבעוניים', cat: 'energy' },
+        25: { name: 'ברקים כחולים', cat: 'energy' },
+        28: { name: 'כוכבים מנצנצים', cat: 'energy' },
+        30: { name: 'ריצת קשת מהירה', cat: 'rainbow' },
+        35: { name: 'גלים מתנגשים', cat: 'flow' },
+        40: { name: 'פולס אנרגיה', cat: 'energy' },
+        45: { name: 'ריצת ניאון', cat: 'energy' },
+        50: { name: 'מערבולת צבעים', cat: 'rainbow' },
+        55: { name: 'להבות אש', cat: 'energy' },
+        60: { name: 'סורק לייזר (KITT)', cat: 'flow' },
+        65: { name: 'דופק טורקיז', cat: 'pulse' },
+        70: { name: 'קונפטי זוהר', cat: 'energy' },
+        75: { name: 'מעבר צבעים חלק', cat: 'pulse' },
+        80: { name: 'שובל כוכב שביט', cat: 'flow' },
+        90: { name: 'סייברפאנק פולס', cat: 'energy' },
+        100:{ name: 'קשת טורבו', cat: 'rainbow' },
+        110:{ name: 'ריצת צבעים מדורגת', cat: 'flow' },
+        120:{ name: 'נצנוץ יהלומים', cat: 'energy' },
+        130:{ name: 'גלי פלזמה', cat: 'rainbow' },
+        142:{ name: 'מצב אוטומטי מובנה', cat: 'rainbow' }
+      };
+
+      // Build full 1..142 effects catalog
+      const EFFECTS_CATALOG = [];
+      const CAT_ROTATION = ['rainbow', 'flow', 'pulse', 'energy'];
+      for (let i = 1; i <= 142; i++) {
+        if (CURATED_EFFECTS[i]) {
+          EFFECTS_CATALOG.push({ id: i, name: CURATED_EFFECTS[i].name, cat: CURATED_EFFECTS[i].cat });
+        } else {
+          const cat = CAT_ROTATION[(i - 1) % CAT_ROTATION.length];
+          const prefix = cat === 'rainbow' ? 'אפקט קשת' : cat === 'flow' ? 'אפקט זרימה' : cat === 'pulse' ? 'אפקט פייד' : 'אפקט אנרגיה';
+          EFFECTS_CATALOG.push({ id: i, name: `${prefix} #${i}`, cat });
+        }
+      }
+
+      // ---------- APPLICATION STATE ----------
+      let state = {
+        power: true,
+        brightness: 40,
+        speed: 5,
+        length: 139,
+        mode: 'effect', // 'effect' | 'color' | 'music'
+        effectId: 1,
+        musicId: 1,
+        sensitivity: 70,
+        color: '#00e5ff',
+        favorites: [1, 6, 10, 12, 20, 45, 60, 90],
+        presets: JSON.parse(JSON.stringify(DEFAULT_PRESETS)),
+        activeCategory: 'all',
+        autoCycle: {
+          enabled: false,
+          intervalSec: 20,
+          source: 'fav' // 'fav' | 'all'
+        },
+        settings: {
+          protocol: 'sp621e_a0', // 'sp621e_a0' | 'banlanx_v2' | 'legacy_sp'
+          color3Byte: false,
+          colorOrder: 1, // GRB
+          autoReconnect: true,
+          wakeLock: true,
+          scanAll: false
+        }
+      };
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          state = {
+            ...state,
+            ...saved,
+            autoCycle: { ...state.autoCycle, ...(saved.autoCycle || {}), enabled: false },
+            settings: { ...state.settings, ...(saved.settings || {}) }
+          };
+          if (!Array.isArray(state.presets) || state.presets.length !== 4) {
+            state.presets = JSON.parse(JSON.stringify(DEFAULT_PRESETS));
+          }
+        } catch (err) {
+          console.warn('Failed to load state:', err);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          console.warn('Failed to save state:', err);
+        }
+      }
+
+      // ---------- DOM REFERENCES ----------
+      const $ = (id) => document.getElementById(id);
+      const els = {
+        statusDot: $('statusDot'),
+        statusText: $('statusText'),
+        connectBtn: $('connectBtn'),
+        connectBtnLabel: $('connectBtnLabel'),
+        scanAllQuickBtn: $('scanAllQuickBtn'),
+        powerBtn: $('powerBtn'),
+        powerBtnLabel: $('powerBtnLabel'),
+        brightnessSlider: $('brightnessSlider'),
+        brightnessVal: $('brightnessVal'),
+        speedSlider: $('speedSlider'),
+        speedVal: $('speedVal'),
+        lengthSlider: $('lengthSlider'),
+        lengthVal: $('lengthVal'),
+        reset139Btn: $('reset139Btn'),
+        currentEffectNum: $('currentEffectNum'),
+        currentEffectName: $('currentEffectName'),
+        prevEffectBtn: $('prevEffectBtn'),
+        nextEffectBtn: $('nextEffectBtn'),
+        shuffleEffectBtn: $('shuffleEffectBtn'),
+        categoryPills: $('categoryPills'),
+        effectsList: $('effectsList'),
+        autoCycleToggle: $('autoCycleToggle'),
+        acIntervalGroup: $('acIntervalGroup'),
+        acSourceGroup: $('acSourceGroup'),
+        acProgressFill: $('acProgressFill'),
+        colorWheelCanvas: $('colorWheelCanvas'),
+        wheelContainer: $('wheelContainer'),
+        wheelCursor: $('wheelCursor'),
+        colorPreviewSwatch: $('colorPreviewSwatch'),
+        colorHexReadout: $('colorHexReadout'),
+        nativeColorPicker: $('nativeColorPicker'),
+        swatchesGrid: $('swatchesGrid'),
+        sensitivitySlider: $('sensitivitySlider'),
+        sensitivityVal: $('sensitivityVal'),
+        musicGrid: $('musicGrid'),
+        presetsGrid: $('presetsGrid'),
+        openSettingsBtn: $('openSettingsBtn'),
+        closeSettingsBtn: $('closeSettingsBtn'),
+        settingsModal: $('settingsModal'),
+        protocolSelect: $('protocolSelect'),
+        color3ByteRow: $('color3ByteRow'),
+        color3ByteToggle: $('color3ByteToggle'),
+        colorOrderSelect: $('colorOrderSelect'),
+        autoReconnectToggle: $('autoReconnectToggle'),
+        wakeLockToggle: $('wakeLockToggle'),
+        scanAllToggle: $('scanAllToggle'),
+        uuidInfo: $('uuidInfo'),
+        hexLog: $('hexLog'),
+        clearLogBtn: $('clearLogBtn'),
+        rawHexInput: $('rawHexInput'),
+        sendRawHexBtn: $('sendRawHexBtn'),
+        toastContainer: $('toastContainer')
+      };
+
+      // ---------- TOAST & HEX LOG ----------
+      let lastNotConnectedToast = 0;
+      function showToast(msg, duration = 2200) {
+        const div = document.createElement('div');
+        div.className = 'toast';
+        div.textContent = msg;
+        els.toastContainer.innerHTML = '';
+        els.toastContainer.appendChild(div);
+        setTimeout(() => {
+          if (div.parentNode) div.remove();
+        }, duration);
+      }
+
+      function bytesToHex(bytes) {
+        return Array.from(bytes).map(b => b.toString(16).padStart(2, '0').toUpperCase()).join(' ');
+      }
+
+      function appendLog(type, text) {
+        const now = new Date();
+        const ts = now.toTimeString().slice(0, 8);
+        const line = document.createElement('div');
+        line.className = `log-${type}`;
+        line.textContent = `[${ts}] ${type.toUpperCase()}: ${text}`;
+        els.hexLog.appendChild(line);
+        while (els.hexLog.children.length > 120) {
+          els.hexLog.removeChild(els.hexLog.firstChild);
+        }
+        els.hexLog.scrollTop = els.hexLog.scrollHeight;
+      }
+
+      // ---------- PROTOCOL ENCODER ----------
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        const num = parseInt(clean, 16);
+        return {
+          r: (num >> 16) & 255,
+          g: (num >> 8) & 255,
+          b: num & 255
+        };
+      }
+
+      function buildPacket(cmd, value) {
+        const proto = state.settings.protocol;
+
+        // 1. SP621E Standard (0xA0)
+        if (proto === 'sp621e_a0') {
+          switch (cmd) {
+            case 'power':      return new Uint8Array([0xA0, 0x62, 0x01, value ? 0x01 : 0x00]);
+            case 'effect':     return new Uint8Array([0xA0, 0x63, 0x01, value & 0xFF]);
+            case 'colorOrder': return new Uint8Array([0xA0, 0x64, 0x01, value & 0xFF]);
+            case 'brightness': {
+              const bVal = Math.max(1, Math.min(255, Math.round((value / 100) * 255)));
+              return new Uint8Array([0xA0, 0x66, 0x01, bVal]);
+            }
+            case 'speed':      return new Uint8Array([0xA0, 0x67, 0x01, Math.max(1, Math.min(10, value))]);
+            case 'length':     return new Uint8Array([0xA0, 0x68, 0x01, Math.max(1, Math.min(150, value))]);
+            case 'color': {
+              const { r, g, b } = hexToRgb(value);
+              return state.settings.color3Byte
+                ? new Uint8Array([0xA0, 0x69, 0x03, r, g, b])
+                : new Uint8Array([0xA0, 0x69, 0x04, r, g, b, 0x00]);
+            }
+            case 'sensitivity': {
+              const sVal = Math.max(1, Math.min(100, value));
+              return new Uint8Array([0xA0, 0x6B, 0x01, sVal]);
+            }
+            case 'music':      return new Uint8Array([0xA0, 0x6C, 0x01, value & 0xFF]);
+          }
+        }
+
+        // 2. BanlanX V2 (0x53 framed packets)
+        if (proto === 'banlanx_v2') {
+          let payload = [];
+          switch (cmd) {
+            case 'power':      payload = [0x01, value ? 0x01 : 0x00]; break;
+            case 'effect':     payload = [0x02, value & 0xFF]; break;
+            case 'colorOrder': payload = [0x04, value & 0xFF]; break;
+            case 'brightness': payload = [0x06, Math.max(1, Math.min(255, Math.round((value / 100) * 255)))]; break;
+            case 'speed':      payload = [0x07, Math.max(1, Math.min(10, value))]; break;
+            case 'length':     payload = [0x08, Math.max(1, Math.min(150, value))]; break;
+            case 'color': {
+              const { r, g, b } = hexToRgb(value);
+              payload = [0x09, r, g, b];
+              break;
+            }
+            case 'sensitivity': payload = [0x0B, Math.max(1, Math.min(100, value))]; break;
+            case 'music':       payload = [0x0C, value & 0xFF]; break;
+          }
+          const frame = [0x53, payload.length, ...payload];
+          const checksum = frame.reduce((acc, b) => (acc + b) & 0xFF, 0);
+          return new Uint8Array([...frame, checksum]);
+        }
+
+        // 3. Legacy SP (4-Byte: [D1, D2, D3, CMD])
+        if (proto === 'legacy_sp') {
+          switch (cmd) {
+            case 'power':      return new Uint8Array([0x00, 0x00, 0x00, value ? 0xAA : 0xAB]);
+            case 'effect':     return new Uint8Array([value & 0xFF, 0x00, 0x00, 0x03]);
+            case 'colorOrder': return new Uint8Array([value & 0xFF, 0x00, 0x00, 0x3C]);
+            case 'brightness': return new Uint8Array([Math.max(1, Math.min(255, Math.round((value / 100) * 255))), 0x00, 0x00, 0x2A]);
+            case 'speed':      return new Uint8Array([Math.max(1, Math.min(10, value)), 0x00, 0x00, 0x02]);
+            case 'length':     return new Uint8Array([Math.max(1, Math.min(150, value)), 0x00, 0x00, 0x2D]);
+            case 'color': {
+              const { r, g, b } = hexToRgb(value);
+              return new Uint8Array([r, g, b, 0x1E]);
+            }
+            case 'sensitivity': return new Uint8Array([Math.max(1, Math.min(100, value)), 0x00, 0x00, 0x0B]);
+            case 'music':       return new Uint8Array([value & 0xFF, 0x00, 0x00, 0x0C]);
+          }
+        }
+
+        return null;
+      }
+
+      // ==========================================================================
+      // ROBUST WEB BLUETOOTH ENGINE
+      // ==========================================================================
+      const OPTIONAL_SERVICES = [
+        '0000ffe0-0000-1000-8000-00805f9b34fb',
+        '0000fff0-0000-1000-8000-00805f9b34fb',
+        '0000ae00-0000-1000-8000-00805f9b34fb',
+        '0000ae30-0000-1000-8000-00805f9b34fb'
+      ];
+      const PREFERRED_WRITE_UUIDS = ['ffe1', 'ffe2', 'fff1', 'fff2', 'ae01'];
+      const RECONNECT_DELAYS = [1000, 2000, 3500, 5000, 8000];
+
+      const ble = {
+        device: null,
+        server: null,
+        writeChar: null,
+        notifyChar: null,
+        serviceUuid: '—',
+        connected: false,
+        manualDisconnect: false,
+        reconnecting: false,
+        reconnectAttempt: 0,
+        reconnectTimer: null,
+
+        // Sequential write queue & 80ms coalescing throttle
+        queue: [],
+        writing: false,
+        pendingCoalesced: new Map(),
+        coalesceTimers: new Map(),
+
+        updateStatusUI(status, text) {
+          els.statusDot.className = `status-dot ${status}`;
+          els.statusText.textContent = text;
+          if (status === 'connected') {
+            els.connectBtn.classList.add('connected');
+            els.connectBtnLabel.textContent = 'נתק בקר';
+          } else {
+            els.connectBtn.classList.remove('connected');
+            els.connectBtnLabel.textContent = status === 'connecting' ? 'מתחבר...' : 'התחבר לבקר';
+          }
+        },
+
+        async connect(forceScanAll = false) {
+          if (!navigator.bluetooth) {
+            showToast('הדפדפן לא תומך ב-Web Bluetooth (השתמש ב-Chrome באנדרואיד)');
+            appendLog('err', 'Web Bluetooth API not available');
+            return;
+          }
+
+          if (this.connected) {
+            this.disconnect(true);
+            return;
+          }
+
+          try {
+            this.manualDisconnect = false;
+            this.clearReconnectTimer();
+            this.updateStatusUI('connecting', 'מחפש בקר...');
+
+            const useScanAll = forceScanAll || state.settings.scanAll;
+            const requestOptions = useScanAll
+              ? { acceptAllDevices: true, optionalServices: OPTIONAL_SERVICES }
+              : {
+                  filters: [
+                    { namePrefix: 'SP621E' },
+                    { namePrefix: 'SP6' },
+                    { namePrefix: 'BanlanX' }
+                  ],
+                  optionalServices: OPTIONAL_SERVICES
+                };
+
+            appendLog('sys', useScanAll ? 'Scanning all BLE devices...' : 'Scanning for SP621E/SP6/BanlanX...');
+            const device = await navigator.bluetooth.requestDevice(requestOptions);
+
+            if (this.device && this.device !== device) {
+              this.device.removeEventListener('gattserverdisconnected', this.onDisconnectedBound);
+            }
+
+            this.device = device;
+            this.device.addEventListener('gattserverdisconnected', this.onDisconnectedBound);
+
+            await this.establishGattConnection();
+          } catch (err) {
+            if (err.name === 'NotFoundError') {
+              appendLog('sys', 'Device selection cancelled');
+            } else {
+              appendLog('err', `Connect error: ${err.message}`);
+              showToast('שגיאת חיבור: ' + err.message);
+            }
+            this.connected = false;
+            this.updateStatusUI('disconnected', 'מנותק');
+          }
+        },
+
+        async establishGattConnection() {
+          if (!this.device) return;
+          this.updateStatusUI('connecting', `מתחבר ל-${this.device.name || 'SP621E'}...`);
+          this.server = await this.device.gatt.connect();
+
+          // Auto-discover services & characteristics
+          const services = await this.server.getPrimaryServices();
+          let foundWrite = null;
+          let foundNotify = null;
+          let foundServiceUuid = '—';
+
+          for (const svc of services) {
+            let chars = [];
+            try {
+              chars = await svc.getCharacteristics();
+            } catch (_) {
+              continue;
+            }
+            for (const ch of chars) {
+              const uuidLower = ch.uuid.toLowerCase();
+              const isWritable = ch.properties.writeWithoutResponse || ch.properties.write;
+              if (isWritable) {
+                const isPreferred = PREFERRED_WRITE_UUIDS.some(p => uuidLower.includes(p));
+                if (!foundWrite || isPreferred) {
+                  foundWrite = ch;
+                  foundServiceUuid = svc.uuid;
+                }
+              }
+              if ((ch.properties.notify || ch.properties.indicate) && !foundNotify) {
+                foundNotify = ch;
+              }
+            }
+          }
+
+          if (!foundWrite) {
+            throw new Error('לא נמצא מאפיין כתיבה (Write Characteristic) בבקר');
+          }
+
+          this.writeChar = foundWrite;
+          this.notifyChar = foundNotify;
+          this.serviceUuid = foundServiceUuid;
+          this.connected = true;
+          this.reconnecting = false;
+          this.reconnectAttempt = 0;
+
+          // Subscribe to RX notifications if available
+          if (this.notifyChar) {
+            try {
+              await this.notifyChar.startNotifications();
+              this.notifyChar.addEventListener('characteristicvaluechanged', (e) => {
+                const val = new Uint8Array(e.target.value.buffer);
+                appendLog('rx', bytesToHex(val));
+              });
+            } catch (e) {
+              appendLog('sys', `Notify subscribe skipped: ${e.message}`);
+            }
+          }
+
+          const devName = this.device.name || 'SP621E';
+          this.updateStatusUI('connected', `מחובר • ${devName}`);
+          els.uuidInfo.textContent = `Service: ${this.serviceUuid.slice(4, 8)} | Write: ${this.writeChar.uuid.slice(4, 8)} | Notify: ${this.notifyChar ? this.notifyChar.uuid.slice(4, 8) : 'none'}`;
+          appendLog('sys', `Connected to ${devName}`);
+          showToast(`מחובר ל-${devName}`);
+        },
+
+        disconnect(manual = true) {
+          this.manualDisconnect = manual;
+          this.clearReconnectTimer();
+          this.queue = [];
+          this.connected = false;
+          if (this.device && this.device.gatt && this.device.gatt.connected) {
+            this.device.gatt.disconnect();
+          }
+          this.updateStatusUI('disconnected', 'מנותק');
+          if (manual) {
+            appendLog('sys', 'Manually disconnected');
+            showToast('הבקר נותק');
+          }
+        },
+
+        onDisconnected() {
+          this.connected = false;
+          this.writeChar = null;
+          appendLog('sys', 'GATT server disconnected');
+
+          if (this.manualDisconnect || !state.settings.autoReconnect || !this.device) {
+            this.updateStatusUI('disconnected', 'מנותק');
+            return;
+          }
+
+          this.scheduleReconnect();
+        },
+
+        scheduleReconnect() {
+          if (this.reconnectAttempt >= RECONNECT_DELAYS.length) {
+            this.reconnecting = false;
+            this.updateStatusUI('disconnected', 'מנותק (החיבור מחדש נכשל)');
+            appendLog('err', 'Auto-reconnect exhausted after 5 attempts');
+            showToast('החיבור אבד — לחץ להתחברות מחדש');
+            return;
+          }
+
+          const delay = RECONNECT_DELAYS[this.reconnectAttempt];
+          this.reconnectAttempt++;
+          this.reconnecting = true;
+          this.updateStatusUI('connecting', `מתחבר מחדש (${this.reconnectAttempt}/5)...`);
+          appendLog('sys', `Reconnecting attempt ${this.reconnectAttempt}/5 in ${delay}ms...`);
+
+          this.reconnectTimer = setTimeout(async () => {
+            try {
+              await this.establishGattConnection();
+            } catch (err) {
+              appendLog('err', `Reconnect #${this.reconnectAttempt} failed: ${err.message}`);
+              this.scheduleReconnect();
+            }
+          }, delay);
+        },
+
+        clearReconnectTimer() {
+          if (this.reconnectTimer) {
+            clearTimeout(this.reconnectTimer);
+            this.reconnectTimer = null;
+          }
+          this.reconnecting = false;
+        },
+
+        // Enqueue a packet for sequential GATT writing
+        enqueue(bytes) {
+          if (!bytes) return;
+          if (!this.connected || !this.writeChar) {
+            const now = Date.now();
+            if (now - lastNotConnectedToast > 3000) {
+              showToast('מצב תצוגה מקדימה — התחבר לבקר כדי לשלוח פקודות');
+              lastNotConnectedToast = now;
+            }
+            return;
+          }
+          this.queue.push(bytes);
+          this.processQueue();
+        },
+
+        // Coalesced/throttled send for sliders (max once every 80ms per command key)
+        sendThrottled(key, bytes) {
+          if (!bytes) return;
+          if (!this.connected || !this.writeChar) {
+            const now = Date.now();
+            if (now - lastNotConnectedToast > 3000) {
+              showToast('מצב תצוגה מקדימה — התחבר לבקר כדי לשלוח פקודות');
+              lastNotConnectedToast = now;
+            }
+            return;
+          }
+
+          this.pendingCoalesced.set(key, bytes);
+          if (!this.coalesceTimers.has(key)) {
+            const timer = setTimeout(() => {
+              this.coalesceTimers.delete(key);
+              const latest = this.pendingCoalesced.get(key);
+              this.pendingCoalesced.delete(key);
+              if (latest) this.enqueue(latest);
+            }, 80);
+            this.coalesceTimers.set(key, timer);
+          }
+        },
+
+        async processQueue() {
+          if (this.writing || this.queue.length === 0) return;
+          if (!this.connected || !this.writeChar) {
+            this.queue = [];
+            return;
+          }
+
+          this.writing = true;
+          while (this.queue.length > 0 && this.connected && this.writeChar) {
+            const packet = this.queue.shift();
+            try {
+              if (this.writeChar.properties.writeWithoutResponse && typeof this.writeChar.writeValueWithoutResponse === 'function') {
+                await this.writeChar.writeValueWithoutResponse(packet);
+              } else if (typeof this.writeChar.writeValueWithResponse === 'function') {
+                await this.writeChar.writeValueWithResponse(packet);
+              } else {
+                await this.writeChar.writeValue(packet);
+              }
+              appendLog('tx', bytesToHex(packet));
+            } catch (err) {
+              appendLog('err', `Write failed: ${err.message}`);
+            }
+            // Small inter-packet breathing room for SP621E MCU
+            await new Promise(r => setTimeout(r, 25));
+          }
+          this.writing = false;
+        }
+      };
+
+      ble.onDisconnectedBound = ble.onDisconnected.bind(ble);
+
+      // Re-check connection when returning to Chrome tab
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && ble.device && !ble.connected && !ble.manualDisconnect && state.settings.autoReconnect && !ble.reconnecting) {
+          ble.reconnectAttempt = 0;
+          ble.scheduleReconnect();
+        }
+      });
+
+      // Helper to send a named command
+      function sendCmd(cmd, value, throttled = false) {
+        const packet = buildPacket(cmd, value);
+        if (throttled) {
+          ble.sendThrottled(cmd, packet);
+        } else {
+          ble.enqueue(packet);
+        }
+      }
+
+      // ==========================================================================
+      // WAKE LOCK API (for Auto-Cycle)
+      // ==========================================================================
+      let wakeLockSentinel = null;
+      async function updateWakeLock() {
+        const shouldLock = state.autoCycle.enabled && state.settings.wakeLock;
+        if (shouldLock && 'wakeLock' in navigator) {
+          try {
+            if (!wakeLockSentinel) {
+              wakeLockSentinel = await navigator.wakeLock.request('screen');
+              wakeLockSentinel.addEventListener('release', () => { wakeLockSentinel = null; });
+            }
+          } catch (_) { /* ignore */ }
+        } else if (!shouldLock && wakeLockSentinel) {
+          try { await wakeLockSentinel.release(); } catch (_) {}
+          wakeLockSentinel = null;
+        }
+      }
+
+      // ==========================================================================
+      // AUTO-CYCLE ENGINE
+      // ==========================================================================
+      let acTickTimer = null;
+      let acElapsedMs = 0;
+
+      function startAutoCycle() {
+        stopAutoCycle();
+        acElapsedMs = 0;
+        updateWakeLock();
+        const tickMs = 200;
+        acTickTimer = setInterval(() => {
+          const totalMs = state.autoCycle.intervalSec * 1000;
+          acElapsedMs += tickMs;
+          const pct = Math.min(100, (acElapsedMs / totalMs) * 100);
+          els.acProgressFill.style.width = `${pct}%`;
+
+          if (acElapsedMs >= totalMs) {
+            acElapsedMs = 0;
+            const pool = state.autoCycle.source === 'fav' && state.favorites.length > 0
+              ? state.favorites
+              : EFFECTS_CATALOG.map(e => e.id);
+            const idx = pool.indexOf(state.effectId);
+            const nextId = pool[(idx + 1) % pool.length];
+            selectEffect(nextId, true);
+          }
+        }, tickMs);
+      }
+
+      function stopAutoCycle() {
+        if (acTickTimer) {
+          clearInterval(acTickTimer);
+          acTickTimer = null;
+        }
+        els.acProgressFill.style.width = '0%';
+        updateWakeLock();
+      }
+
+      // ==========================================================================
+      // UI RENDERING & ACTIONS
+      // ==========================================================================
+      function syncCoreUI() {
+        // Power
+        els.powerBtn.classList.toggle('on', state.power);
+        els.powerBtn.setAttribute('aria-pressed', String(state.power));
+        els.powerBtnLabel.textContent = state.power ? 'דולק' : 'כבוי';
+
+        // Brightness
+        els.brightnessSlider.value = state.brightness;
+        els.brightnessVal.textContent = `${state.brightness}%`;
+        document.querySelectorAll('.qb-btn').forEach(btn => {
+          btn.classList.toggle('active', Number(btn.dataset.bright) === state.brightness);
+        });
+
+        // Speed & Length
+        els.speedSlider.value = state.speed;
+        els.speedVal.textContent = state.speed;
+        els.lengthSlider.value = state.length;
+        els.lengthVal.textContent = state.length;
+
+        // Sensitivity
+        els.sensitivitySlider.value = state.sensitivity;
+        els.sensitivityVal.textContent = `${state.sensitivity}%`;
+
+        // Color readout
+        els.colorPreviewSwatch.style.background = state.color;
+        els.colorHexReadout.textContent = state.color.toUpperCase();
+        els.nativeColorPicker.value = state.color;
+
+        // Settings
+        els.protocolSelect.value = state.settings.protocol;
+        els.color3ByteRow.style.display = state.settings.protocol === 'sp621e_a0' ? 'flex' : 'none';
+        els.color3ByteToggle.checked = state.settings.color3Byte;
+        els.colorOrderSelect.value = String(state.settings.colorOrder);
+        els.autoReconnectToggle.checked = state.settings.autoReconnect;
+        els.wakeLockToggle.checked = state.settings.wakeLock;
+        els.scanAllToggle.checked = state.settings.scanAll;
+
+        // Auto-cycle UI
+        els.autoCycleToggle.checked = state.autoCycle.enabled;
+        els.acIntervalGroup.querySelectorAll('.seg-opt').forEach(b => {
+          b.classList.toggle('active', Number(b.dataset.sec) === state.autoCycle.intervalSec);
+        });
+        els.acSourceGroup.querySelectorAll('.seg-opt').forEach(b => {
+          b.classList.toggle('active', b.dataset.src === state.autoCycle.source);
+        });
+      }
+
+      function selectEffect(id, send = true) {
+        const clamped = Math.max(1, Math.min(142, id));
+        state.effectId = clamped;
+        state.mode = 'effect';
+        const ef = EFFECTS_CATALOG[clamped - 1];
+        els.currentEffectNum.textContent = `אפקט #${ef.id}`;
+        els.currentEffectName.textContent = ef.name;
+        renderEffectsList();
+        saveState();
+        if (send) sendCmd('effect', clamped);
+      }
+
+      function renderEffectsList() {
+        const cat = state.activeCategory;
+        const filtered = EFFECTS_CATALOG.filter(ef => {
+          if (cat === 'all') return true;
+          if (cat === 'fav') return state.favorites.includes(ef.id);
+          return ef.cat === cat;
+        });
+
+        els.effectsList.innerHTML = '';
+        if (filtered.length === 0) {
+          els.effectsList.innerHTML = '<div style="text-align:center; padding:24px; color:var(--text-muted); font-size:0.86rem;">אין אפקטים במועדפים עדיין. לחץ על ★ כדי להוסיף.</div>';
+          return;
+        }
+
+        const frag = document.createDocumentFragment();
+        filtered.forEach(ef => {
+          const isFav = state.favorites.includes(ef.id);
+          const item = document.createElement('div');
+          item.className = `effect-item${state.mode === 'effect' && state.effectId === ef.id ? ' active' : ''}`;
+          item.innerHTML = `
+            <div class="effect-info">
+              <span class="effect-id">#${ef.id}</span>
+              <span class="effect-title">${ef.name}</span>
+            </div>
+            <button class="fav-btn ${isFav ? 'is-fav' : ''}" aria-label="מועדף">${isFav ? '★' : '☆'}</button>
+          `;
+
+          item.addEventListener('click', (e) => {
+            if (e.target.closest('.fav-btn')) return;
+            selectEffect(ef.id, true);
+          });
+
+          item.querySelector('.fav-btn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            const idx = state.favorites.indexOf(ef.id);
+            if (idx >= 0) state.favorites.splice(idx, 1);
+            else state.favorites.push(ef.id);
+            saveState();
+            renderEffectsList();
+          });
+
+          frag.appendChild(item);
+        });
+        els.effectsList.appendChild(frag);
+      }
+
+      function renderSwatches() {
+        els.swatchesGrid.innerHTML = '';
+        QUICK_SWATCHES.forEach(sw => {
+          const btn = document.createElement('button');
+          btn.className = 'swatch-btn';
+          btn.innerHTML = `<span class="swatch-dot" style="background:${sw.hex}"></span><span>${sw.name}</span>`;
+          btn.addEventListener('click', () => {
+            applyColor(sw.hex, false);
+          });
+          els.swatchesGrid.appendChild(btn);
+        });
+      }
+
+      function applyColor(hex, throttled = true) {
+        state.color = hex;
+        state.mode = 'color';
+        els.colorPreviewSwatch.style.background = hex;
+        els.colorHexReadout.textContent = hex.toUpperCase();
+        els.nativeColorPicker.value = hex;
+        saveState();
+        sendCmd('color', hex, throttled);
+      }
+
+      function renderMusicModes() {
+        els.musicGrid.innerHTML = '';
+        MUSIC_MODES.forEach(m => {
+          const btn = document.createElement('button');
+          btn.className = `music-btn${state.mode === 'music' && state.musicId === m.id ? ' active' : ''}`;
+          btn.innerHTML = `<span class="music-num">${m.id}</span><span>${m.name}</span>`;
+          btn.addEventListener('click', () => {
+            state.musicId = m.id;
+            state.mode = 'music';
+            renderMusicModes();
+            saveState();
+            sendCmd('music', m.id);
+          });
+          els.musicGrid.appendChild(btn);
+        });
+      }
+
+      function renderPresets() {
+        els.presetsGrid.innerHTML = '';
+        state.presets.forEach((p, idx) => {
+          const card = document.createElement('div');
+          card.className = 'preset-card';
+          const modeDesc = p.mode === 'music'
+            ? `🎵 מוזיקה #${p.musicId} • רגישות ${p.sensitivity}%`
+            : p.mode === 'color'
+              ? `🎨 צבע קבוע ${p.color.toUpperCase()}`
+              : `✨ אפקט #${p.effectId} • מהירות ${p.speed} • אורך ${p.length}`;
+
+          card.innerHTML = `
+            <div class="preset-top">
+              <input type="text" class="preset-name-input" value="${p.name}" aria-label="שם פריסט">
+              <span class="badge-leds" style="background:rgba(168,85,247,0.16); color:#d8b4fe; border-color:rgba(168,85,247,0.35);">${p.brightness}%</span>
+            </div>
+            <div class="preset-meta">${modeDesc}</div>
+            <div class="preset-actions">
+              <button class="btn-apply-preset">הפעל פריסט</button>
+              <button class="btn-save-preset">שמור נוכחי</button>
+            </div>
+          `;
+
+          card.querySelector('.preset-name-input').addEventListener('change', (e) => {
+            state.presets[idx].name = e.target.value.trim() || `פריסט ${idx + 1}`;
+            saveState();
+          });
+
+          card.querySelector('.btn-apply-preset').addEventListener('click', () => {
+            applyPreset(state.presets[idx]);
+          });
+
+          card.querySelector('.btn-save-preset').addEventListener('click', () => {
+            state.presets[idx] = {
+              ...state.presets[idx],
+              mode: state.mode,
+              effectId: state.effectId,
+              musicId: state.musicId,
+              brightness: state.brightness,
+              speed: state.speed,
+              length: state.length,
+              sensitivity: state.sensitivity,
+              color: state.color
+            };
+            saveState();
+            renderPresets();
+            showToast(`נשמר בפריסט "${state.presets[idx].name}"`);
+          });
+
+          els.presetsGrid.appendChild(card);
+        });
+      }
+
+      function applyPreset(p) {
+        state.brightness = p.brightness;
+        state.speed = p.speed;
+        state.length = p.length;
+        state.sensitivity = p.sensitivity;
+        state.mode = p.mode;
+        state.effectId = p.effectId;
+        state.musicId = p.musicId;
+        state.color = p.color;
+
+        syncCoreUI();
+        if (p.mode === 'effect') {
+          selectEffect(p.effectId, false);
+          sendCmd('brightness', p.brightness);
+          sendCmd('speed', p.speed);
+          sendCmd('length', p.length);
+          sendCmd('effect', p.effectId);
+        } else if (p.mode === 'music') {
+          renderMusicModes();
+          sendCmd('brightness', p.brightness);
+          sendCmd('sensitivity', p.sensitivity);
+          sendCmd('music', p.musicId);
+        } else if (p.mode === 'color') {
+          sendCmd('brightness', p.brightness);
+          sendCmd('color', p.color);
+        }
+        saveState();
+        showToast(`הופעל פריסט: ${p.name}`);
+      }
+
+      // ==========================================================================
+      // INTERACTIVE CANVAS COLOR WHEEL
+      // ==========================================================================
+      function drawColorWheel() {
+        const canvas = els.colorWheelCanvas;
+        const ctx = canvas.getContext('2d');
+        const size = canvas.width;
+        const radius = size / 2;
+        const img = ctx.createImageData(size, size);
+        const data = img.data;
+
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const dx = x - radius;
+            const dy = y - radius;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist <= radius) {
+              const angle = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+              const sat = dist / radius;
+              const [r, g, b] = hsvToRgb(angle, sat, 1);
+              const idx = (y * size + x) * 4;
+              data[idx] = r;
+              data[idx + 1] = g;
+              data[idx + 2] = b;
+              data[idx + 3] = 255;
+            }
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+      }
+
+      function hsvToRgb(h, s, v) {
+        const c = v * s;
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = v - c;
+        let r = 0, g = 0, b = 0;
+        if (h < 60)      { r = c; g = x; b = 0; }
+        else if (h < 120){ r = x; g = c; b = 0; }
+        else if (h < 180){ r = 0; g = c; b = x; }
+        else if (h < 240){ r = 0; g = x; b = c; }
+        else if (h < 300){ r = x; g = 0; b = c; }
+        else             { r = c; g = 0; b = x; }
+        return [
+          Math.round((r + m) * 255),
+          Math.round((g + m) * 255),
+          Math.round((b + m) * 255)
+        ];
+      }
+
+      function rgbToHex(r, g, b) {
+        return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+      }
+
+      function handleWheelPointer(clientX, clientY) {
+        const rect = els.wheelContainer.getBoundingClientRect();
+        const cx = rect.width / 2;
+        const cy = rect.height / 2;
+        let dx = clientX - rect.left - cx;
+        let dy = clientY - rect.top - cy;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const maxR = rect.width / 2;
+
+        if (dist > maxR) {
+          dx = (dx / dist) * maxR;
+          dy = (dy / dist) * maxR;
+        }
+
+        els.wheelCursor.style.left = `${cx + dx}px`;
+        els.wheelCursor.style.top = `${cy + dy}px`;
+
+        const angle = (Math.atan2(dy, dx) * 180 / Math.PI + 360) % 360;
+        const sat = Math.min(1, dist / maxR);
+        const [r, g, b] = hsvToRgb(angle, sat, 1);
+        const hex = rgbToHex(r, g, b);
+        els.wheelCursor.style.background = hex;
+        applyColor(hex, true);
+      }
+
+      let wheelDragging = false;
+      els.wheelContainer.addEventListener('pointerdown', (e) => {
+        wheelDragging = true;
+        els.wheelContainer.setPointerCapture(e.pointerId);
+        handleWheelPointer(e.clientX, e.clientY);
+      });
+      els.wheelContainer.addEventListener('pointermove', (e) => {
+        if (wheelDragging) handleWheelPointer(e.clientX, e.clientY);
+      });
+      els.wheelContainer.addEventListener('pointerup', () => { wheelDragging = false; });
+      els.wheelContainer.addEventListener('pointercancel', () => { wheelDragging = false; });
+
+      // ==========================================================================
+      // EVENT LISTENERS
+      // ==========================================================================
+      els.connectBtn.addEventListener('click', () => ble.connect(false));
+      els.scanAllQuickBtn.addEventListener('click', () => ble.connect(true));
+
+      els.powerBtn.addEventListener('click', () => {
+        state.power = !state.power;
+        syncCoreUI();
+        saveState();
+        sendCmd('power', state.power);
+      });
+
+      // Brightness slider & 4 quick buttons
+      els.brightnessSlider.addEventListener('input', (e) => {
+        state.brightness = Number(e.target.value);
+        syncCoreUI();
+        saveState();
+        sendCmd('brightness', state.brightness, true);
+      });
+
+      document.querySelectorAll('.qb-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.brightness = Number(btn.dataset.bright);
+          syncCoreUI();
+          saveState();
+          sendCmd('brightness', state.brightness, false);
+        });
+      });
+
+      // Speed & Length sliders
+      els.speedSlider.addEventListener('input', (e) => {
+        state.speed = Number(e.target.value);
+        els.speedVal.textContent = state.speed;
+        saveState();
+        sendCmd('speed', state.speed, true);
+      });
+
+      els.lengthSlider.addEventListener('input', (e) => {
+        state.length = Number(e.target.value);
+        els.lengthVal.textContent = state.length;
+        saveState();
+        sendCmd('length', state.length, true);
+      });
+
+      els.reset139Btn.addEventListener('click', () => {
+        state.length = 139;
+        els.lengthSlider.value = 139;
+        els.lengthVal.textContent = '139';
+        saveState();
+        sendCmd('length', 139, false);
+        showToast('אורך אפקט אופס ל-139 לדים');
+      });
+
+      // Tabs Navigation
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.dataset.tab;
+          document.querySelectorAll('.tab-btn').forEach(b => {
+            b.classList.toggle('active', b === btn);
+            b.setAttribute('aria-selected', String(b === btn));
+          });
+          document.querySelectorAll('.tab-panel').forEach(p => {
+            p.classList.toggle('active', p.id === `tab-${target}`);
+          });
+        });
+      });
+
+      // Effects stepper & categories
+      els.prevEffectBtn.addEventListener('click', () => {
+        selectEffect(state.effectId <= 1 ? 142 : state.effectId - 1, true);
+      });
+      els.nextEffectBtn.addEventListener('click', () => {
+        selectEffect(state.effectId >= 142 ? 1 : state.effectId + 1, true);
+      });
+      els.shuffleEffectBtn.addEventListener('click', () => {
+        const rand = Math.floor(Math.random() * 142) + 1;
+        selectEffect(rand, true);
+      });
+
+      els.categoryPills.querySelectorAll('.cat-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          state.activeCategory = pill.dataset.cat;
+          els.categoryPills.querySelectorAll('.cat-pill').forEach(p => p.classList.toggle('active', p === pill));
+          renderEffectsList();
+        });
+      });
+
+      // Auto-Cycle controls
+      els.autoCycleToggle.addEventListener('change', (e) => {
+        state.autoCycle.enabled = e.target.checked;
+        if (state.autoCycle.enabled) {
+          startAutoCycle();
+          showToast('החלפה אוטומטית הופעלה');
+        } else {
+          stopAutoCycle();
+          showToast('החלפה אוטומטית הופסקה');
+        }
+      });
+
+      els.acIntervalGroup.querySelectorAll('.seg-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.autoCycle.intervalSec = Number(btn.dataset.sec);
+          syncCoreUI();
+          saveState();
+          if (state.autoCycle.enabled) startAutoCycle();
+        });
+      });
+
+      els.acSourceGroup.querySelectorAll('.seg-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.autoCycle.source = btn.dataset.src;
+          syncCoreUI();
+          saveState();
+        });
+      });
+
+      // Native color picker & Sensitivity
+      els.nativeColorPicker.addEventListener('input', (e) => {
+        applyColor(e.target.value, true);
+      });
+
+      els.sensitivitySlider.addEventListener('input', (e) => {
+        state.sensitivity = Number(e.target.value);
+        els.sensitivityVal.textContent = `${state.sensitivity}%`;
+        saveState();
+        sendCmd('sensitivity', state.sensitivity, true);
+      });
+
+      // Settings Modal
+      els.openSettingsBtn.addEventListener('click', () => els.settingsModal.classList.add('open'));
+      els.closeSettingsBtn.addEventListener('click', () => els.settingsModal.classList.remove('open'));
+      els.settingsModal.addEventListener('click', (e) => {
+        if (e.target === els.settingsModal) els.settingsModal.classList.remove('open');
+      });
+
+      els.protocolSelect.addEventListener('change', (e) => {
+        state.settings.protocol = e.target.value;
+        syncCoreUI();
+        saveState();
+        appendLog('sys', `Protocol switched to ${state.settings.protocol}`);
+      });
+
+      els.color3ByteToggle.addEventListener('change', (e) => {
+        state.settings.color3Byte = e.target.checked;
+        saveState();
+      });
+
+      els.colorOrderSelect.addEventListener('change', (e) => {
+        state.settings.colorOrder = Number(e.target.value);
+        saveState();
+        sendCmd('colorOrder', state.settings.colorOrder);
+      });
+
+      els.autoReconnectToggle.addEventListener('change', (e) => {
+        state.settings.autoReconnect = e.target.checked;
+        saveState();
+      });
+
+      els.wakeLockToggle.addEventListener('change', (e) => {
+        state.settings.wakeLock = e.target.checked;
+        saveState();
+        updateWakeLock();
+      });
+
+      els.scanAllToggle.addEventListener('change', (e) => {
+        state.settings.scanAll = e.target.checked;
+        saveState();
+      });
+
+      els.clearLogBtn.addEventListener('click', () => {
+        els.hexLog.innerHTML = '';
+      });
+
+      els.sendRawHexBtn.addEventListener('click', () => {
+        const raw = els.rawHexInput.value.trim();
+        if (!raw) return;
+        const parts = raw.split(/[\s,]+/).filter(Boolean);
+        const bytes = [];
+        for (const p of parts) {
+          const n = parseInt(p, 16);
+          if (Number.isNaN(n) || n < 0 || n > 255) {
+            showToast('פורמט Hex לא תקין (לדוגמה: A0 62 01 01)');
+            return;
+          }
+          bytes.push(n);
+        }
+        ble.enqueue(new Uint8Array(bytes));
+      });
+
+      // ---------- INITIALIZE ----------
+      loadState();
+      drawColorWheel();
+      renderSwatches();
+      renderMusicModes();
+      renderPresets();
+      syncCoreUI();
+      selectEffect(state.effectId, false);
+      appendLog('sys', 'Ready. Tap "התחבר לבקר" to pair.');
+    })();
+  </script>
+</body>
+</html>
